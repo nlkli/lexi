@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" href="/icon/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="/icon/32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/icon/16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/icon/apple-touch.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon/192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="/icon/512.png">
+    <link rel="manifest" href="/manifest.json">
+    <title>Lexi</title>
+    <script>
+        const theme = localStorage.getItem('theme');
+        if (theme === 'dark' || theme === 'light') {
+            document.documentElement.setAttribute('data-theme', theme);
+        }
+    </script>
+</head>
+<body>
+    {{.Body}}
+</body>
+</html>
