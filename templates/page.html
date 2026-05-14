@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html>
+
 <head>
     <meta charset="UTF-8">
     <link rel="icon" href="/icon/favicon.ico" sizes="any">
@@ -10,14 +11,17 @@
     <link rel="icon" type="image/png" sizes="512x512" href="/icon/512.png">
     <link rel="manifest" href="/manifest.json">
     <title>Lexi</title>
-    <script>
-        const theme = localStorage.getItem('theme');
-        if (theme === 'dark' || theme === 'light') {
-            document.documentElement.setAttribute('data-theme', theme);
+    <style>
+        body {
+            background: #1a1a1a;
+            color: #C0C0C0;
+            margin: 8px;
         }
-    </script>
+    </style>
 </head>
+
 <body>
-    {{.Body}}
+    {{.}}
 </body>
+
 </html>

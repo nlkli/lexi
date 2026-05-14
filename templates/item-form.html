@@ -1,0 +1,57 @@
+<form action="/api/item" method="POST">
+    <input name="basket" value="{{.Basket}}" hidden>
+    <input name="id" value="{{.Item.Id}}" hidden>
+
+    <label>Expression:</label>
+    <input name="expression" value="{{.Item.Expression}}" required><br><br>
+
+    <label>Meaning:</label>
+    {{range .Item.Meaning}}
+    <input type="search" name="meaning" value="{{.}}"><br>
+    {{end}}
+    <input name="meaning" value=""><br><br>
+
+    <label>Examples:</label>
+    {{range .Item.Examples}}
+    <input type="search" name="examples" value="{{.}}"><br>
+    {{end}}
+    <input name="examples" value=""><br><br>
+
+    <label>Synonyms:</label>
+    {{range .Item.Synonyms}}
+    <input type="search" name="synonyms" value="{{.}}"><br>
+    {{end}}
+    <input name="synonyms" value=""><br><br>
+
+    <label>Level:</label>
+    <select name="level">
+        <option value="{{.Item.Level}}">{{.Item.Level}}</option>
+        <option value="A1">A1</option>
+        <option value="A2">A2</option>
+        <option value="B1">B1</option>
+        <option value="B2">B2</option>
+        <option value="C1">C1</option>
+        <option value="C2">C2</option>
+        <option value="">None</option>
+    </select><br><br>
+
+    <label>Frequency:</label>
+    <input type="number" name="frequency" min="0" max="5" value="{{.Item.Frequency}}"><br><br>
+
+    <label>Translation:</label>
+    {{range .Item.Translation}}
+    <input type="search" name="translation" value="{{.}}"><br>
+    {{end}}
+    <input name="translation" value=""><br><br>
+
+    <label>Forms:</label>
+    {{range .Item.Forms}}
+    <input type="search" name="forms" value="{{.}}"><br>
+    {{end}}
+    <input name="forms" value=""><br><br>
+
+    <label>Note:</label>
+    <input name="note" value="{{.Item.Note}}"><br><br>
+
+    <button type="submit">Add Item</button>
+</form>

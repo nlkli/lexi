@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -22,28 +23,9 @@ const US = "\x1f"
 const PROMPT_TEMPL = `
 	`
 
-const MANIFEST_JSON = `
-{
-  "name": "Lexi",
-  "start_url": "/",
-  "display": "standalone",
-  "description": "Web dictionary application",
-  "icons": [
-    {
-      "src": "/icon/192.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "/icon/512.png",
-      "sizes": "512x512",
-      "type": "image/png"
-    }
-  ]
-}
-`
+const MANIFEST_JSON = `{"name":"Lexi","start_url":"/","display":"standalone","description":"Web dictionary application","icons":[{"src":"/icon/192.png","sizes":"192x192","type":"image/png"},{"src":"/icon/512.png","sizes":"512x512","type":"image/png"}]}`
 
-var ItemColsOrder = [12]string{
+var ItemColsOrder = [11]string{
 	"id",
 	"expression",
 	"meaning",
@@ -51,7 +33,6 @@ var ItemColsOrder = [12]string{
 	"synonyms",
 	"level",
 	"frequency",
-	"modernity",
 	"translation",
 	"forms",
 	"note",
@@ -92,9 +73,6 @@ type Item struct {
 	// Frequency — важность/частота (1–5)
 	Frequency string `json:"frequency"`
 
-	// Modernity — актуальность (1–3)
-	Modernity string `json:"modernity"`
-
 	// Translation — переводы на русский (аналог слова).
 	Translation []string `json:"translation"`
 
@@ -112,7 +90,9 @@ type Item struct {
 type ItemSortOrder int
 
 const (
-	ItemSortByAddedAtDesc ItemSortOrder = iota
+	ItemSortNone ItemSortOrder = iota
+
+	ItemSortByAddedAtDesc
 	ItemSortByAddedAtAsc
 
 	ItemSortByLevelDesc
@@ -120,12 +100,34 @@ const (
 
 	ItemSortByFrequencyDesc
 	ItemSortByFrequencyAsc
-
-	ItemSortByModernityDesc
-	ItemSortByModernityAsc
 )
 
+func ItemSortOrderFromQuery(query url.Values) ItemSortOrder {
+	switch query.Get("so") {
+	case "1":
+		return ItemSortByAddedAtDesc
+	case "2":
+		return ItemSortByAddedAtAsc
+
+	case "3":
+		return ItemSortByLevelDesc
+	case "4":
+		return ItemSortByLevelAsc
+
+	case "5":
+		return ItemSortByFrequencyDesc
+	case "6":
+		return ItemSortByFrequencyAsc
+
+	default:
+		return ItemSortNone
+	}
+}
+
 func SortItemSeq(seq []Item, order ItemSortOrder) []Item {
+	if order == ItemSortNone {
+		return seq
+	}
 	toInt := func(s string) int {
 		v, err := strconv.Atoi(s)
 		if err != nil {
@@ -171,11 +173,6 @@ func SortItemSeq(seq []Item, order ItemSortOrder) []Item {
 		case ItemSortByFrequencyDesc:
 			return toInt(a.Frequency) > toInt(b.Frequency)
 
-		case ItemSortByModernityAsc:
-			return toInt(a.Modernity) < toInt(b.Modernity)
-		case ItemSortByModernityDesc:
-			return toInt(a.Modernity) > toInt(b.Modernity)
-
 		default:
 			return a.AddedAt < b.AddedAt
 		}
@@ -188,7 +185,6 @@ type ItemFilterModel struct {
 	Id               []string
 	Level            []string
 	Frequency        []string
-	Modernity        []string
 	ExpressionPrefix string
 }
 
@@ -203,9 +199,6 @@ func ItemFilterModelFromQuery(query url.Values) *ItemFilterModel {
 	if query.Has("f") {
 		model.Frequency = strings.Split(query.Get("f"), ",")
 	}
-	if query.Has("m") {
-		model.Modernity = strings.Split(query.Get("m"), ",")
-	}
 	model.ExpressionPrefix = query.Get("ep")
 	return model
 }
@@ -219,9 +212,6 @@ func (m *ItemFilterModel) AsFunc() func(*Item) bool {
 			return true
 		}
 		if len(m.Frequency) > 0 && slices.Contains(m.Frequency, i.Frequency) {
-			return true
-		}
-		if len(m.Modernity) > 0 && slices.Contains(m.Modernity, i.Modernity) {
 			return true
 		}
 		s := strings.ToLower(i.Expression)
@@ -241,11 +231,10 @@ func recordToItem(record []string) Item {
 		Synonyms:    strings.Split(record[4], US),
 		Level:       record[5],
 		Frequency:   record[6],
-		Modernity:   record[7],
-		Translation: strings.Split(record[8], US),
-		Forms:       strings.Split(record[9], US),
-		Note:        record[10],
-		AddedAt:     record[11],
+		Translation: strings.Split(record[7], US),
+		Forms:       strings.Split(record[8], US),
+		Note:        record[9],
+		AddedAt:     record[10],
 	}
 }
 
@@ -258,7 +247,6 @@ func itemToRecord(item Item) []string {
 		strings.Join(item.Synonyms, US),
 		item.Level,
 		item.Frequency,
-		item.Modernity,
 		strings.Join(item.Translation, US),
 		strings.Join(item.Forms, US),
 		item.Note,
@@ -400,33 +388,6 @@ func UpdateItem(path string, update func(*Item)) error {
 	return os.Rename(tmpPath, path)
 }
 
-// func WriteItem(path string, items []Item) error {
-// 	if len(items) == 0 {
-// 		return errors.New("empty items")
-// 	}
-//
-// 	file, err := os.Create(path)
-// 	if err != nil {
-// 		return err
-// 	}
-// 	defer file.Close()
-//
-// 	writer := csv.NewWriter(file)
-// 	defer writer.Flush()
-//
-// 	if err := writer.Write(ItemColsOrder[:]); err != nil {
-// 		return err
-// 	}
-//
-// 	for _, i := range items {
-// 		if err := writer.Write(itemToRecord(i)); err != nil {
-// 			return err
-// 		}
-// 	}
-//
-// 	return writer.Error()
-// }
-
 func ReadItem(
 	path string,
 	limit int,
@@ -471,23 +432,68 @@ func ReadItem(
 	return SortItemSeq(items, sortOrder), nil
 }
 
+func BasketPath(basket string) string {
+	return fmt.Sprintf("basket/%s", basket)
+}
+
+type ItemHtmlFormData struct {
+	Basket string
+	Item   Item
+}
+
 type Page struct {
 	Body template.HTML
+}
+
+func basket(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+
+	fmt.Println(id)
+
+	w.Header().Set("Content-Type", "text/html")
+
+	data := ItemHtmlFormData{
+		Basket: id,
+	}
+
+    data.Item.Examples = append(data.Item.Examples, "hello, world")
+    data.Item.Examples = append(data.Item.Examples, "hello, world 1")
+
+	var body bytes.Buffer
+	itemTmpl, err := template.ParseFiles("./templates/item-form.html")
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	err = itemTmpl.Execute(&body, data)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	pageTmpl, err := template.ParseFiles("./templates/page.html")
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	err = pageTmpl.Execute(w, template.HTML(body.String()))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 }
 
 func home(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/html")
 
-	page := Page{
-		Body: `
-		<h1>HELLO, WORLD!!!</h1>
-		<a href="./about">ABOUT_PAGE</a>`,
-	}
+	body := template.HTML(`<h1>HELLO, WORLD!!!</h1><a href="./about">ABOUT_PAGE</a>`)
 
 	tmpl, _ := template.ParseFiles("./templates/page.html")
 
-	tmpl.Execute(w, page)
+	tmpl.Execute(w, body)
 }
 
 type ApiResponse struct {
@@ -509,7 +515,16 @@ func api(w http.ResponseWriter, r *http.Request) {
 	case "item":
 		switch action {
 		case "read":
-			r.URL.Query()
+			query := r.URL.Query()
+			filter := ItemFilterModelFromQuery(query).AsFunc()
+			sortOrder := ItemSortOrderFromQuery(query)
+			limit := -1
+			if query.Has("limit") {
+				if v, err := strconv.Atoi(query.Get("limit")); err == nil {
+					limit = v
+				}
+			}
+			ReadItem("", limit, filter, sortOrder)
 		}
 	default:
 		resp.Error = fmt.Sprintf("unknow api object: '%s'", obj)
@@ -520,7 +535,6 @@ func api(w http.ResponseWriter, r *http.Request) {
 
 func icon(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path[1:]
-	fmt.Println(path)
 
 	file, err := os.Open(path)
 	if err != nil {
@@ -555,6 +569,8 @@ func main() {
 
 	flag.Parse()
 
+	os.Mkdir("basket", 0755)
+
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/", home)
@@ -564,6 +580,7 @@ func main() {
 		w.Write([]byte(MANIFEST_JSON))
 	})
 	mux.HandleFunc("/api/{obj}/{action}", api)
+	mux.HandleFunc("/basket/{id}/", basket)
 
 	fmt.Println("Server running at http://localhost:" + *port)
 	http.ListenAndServe(":"+*port, mux)
